@@ -82,6 +82,8 @@ export const reports = pgTable("reports", {
   priority: varchar("priority").default("medium"), // low, medium, high, urgent
   estimatedCompletion: timestamp("estimated_completion"),
   assignedAt: timestamp("assigned_at"),
+  resolutionPhotoUrl: varchar("resolution_photo_url"), // Photo evidence of completed work
+  resolvedAt: timestamp("resolved_at"), // When the issue was marked as resolved
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
