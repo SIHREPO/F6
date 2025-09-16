@@ -422,6 +422,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Employee routes - for managing assigned reports
+  app.get('/api/employee/assigned-reports', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Check if user is an authority employee
+      if (!user || user.userType !== 'authority') {
+        return res.status(403).json({ message: "Forbidden: Authority access required" });
+      }
+
+      const assignedReports = await storage.getAssignedReports(userId);
+      res.json(assignedReports);
+    } catch (error) {
+      console.error("Error fetching assigned reports:", error);
+      res.status(500).json({ message: "Failed to fetch assigned reports" });
+    }
+  });
+
+  app.post('/api/employee/resolve-report', isAuthenticated, upload.single('resolutionPhoto'), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Check if user is an authority employee
+      if (!user || user.userType !== 'authority') {
+        // Clean up uploaded temp file
+        if (req.file) {
+          fs.unlinkSync(req.file.path);
+        }
+        return res.status(403).json({ message: "Forbidden: Authority access required" });
+      }
+
+      const { reportId } = req.body;
+
+      // Validate required fields
+      if (!reportId || !req.file) {
+        // Clean up uploaded temp file
+        if (req.file) {
+          fs.unlinkSync(req.file.path);
+        }
+        return res.status(400).json({ message: "Report ID and resolution photo are required" });
+      }
+
+      // Check if the report exists and is assigned to this employee BEFORE processing file
+      const report = await storage.getReportById(reportId);
+      if (!report) {
+        // Clean up uploaded temp file
+        fs.unlinkSync(req.file.path);
+        return res.status(404).json({ message: "Report not found" });
+      }
+
+      if (report.assignedTo !== userId) {
+        // Clean up uploaded temp file
+        fs.unlinkSync(req.file.path);
+        return res.status(403).json({ message: "You can only resolve reports assigned to you" });
+      }
+
+      // Only process the file after authorization checks pass
+      const ext = path.extname(req.file.originalname);
+      const filename = `resolution-${Date.now()}-${Math.random().toString(36).substr(2, 9)}${ext}`;
+      const newPath = path.join('uploads', filename);
+      
+      try {
+        // Move file to permanent location
+        fs.renameSync(req.file.path, newPath);
+        const resolutionPhotoUrl = `/uploads/${filename}`;
+
+        const resolvedReport = await storage.resolveReport(reportId, resolutionPhotoUrl);
+        
+        if (!resolvedReport) {
+          // Clean up the moved file if database update fails
+          fs.unlinkSync(newPath);
+          return res.status(500).json({ message: "Failed to resolve report" });
+        }
+
+        res.json(resolvedReport);
+      } catch (fileError) {
+        // Clean up both temp and permanent files on file operation failure
+        if (fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+        if (fs.existsSync(newPath)) {
+          fs.unlinkSync(newPath);
+        }
+        throw fileError;
+      }
+    } catch (error) {
+      console.error("Error resolving report:", error);
+      // Final cleanup if there are any remaining temp files
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      res.status(500).json({ message: "Failed to resolve report" });
+    }
+  });
+
   // Chat routes
   app.post('/api/chat', isAuthenticated, async (req: any, res) => {
     try {

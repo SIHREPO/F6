@@ -36,6 +36,10 @@ export interface IStorage {
     resolvedReports: number;
   }>;
   
+  // Employee management operations
+  getAssignedReports(employeeId: string): Promise<Report[]>;
+  resolveReport(id: string, resolutionPhotoUrl: string): Promise<Report | undefined>;
+  
   // New authority portal methods
   getEmployees(): Promise<User[]>;
   getReportStatsByCategory(): Promise<{
@@ -153,6 +157,30 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(reports)
       .orderBy(desc(reports.createdAt));
+  }
+
+  // Employee management operations
+  async getAssignedReports(employeeId: string): Promise<Report[]> {
+    return await db
+      .select()
+      .from(reports)
+      .where(eq(reports.assignedTo, employeeId))
+      .orderBy(desc(reports.createdAt));
+  }
+
+  async resolveReport(id: string, resolutionPhotoUrl: string): Promise<Report | undefined> {
+    const [updatedReport] = await db
+      .update(reports)
+      .set({
+        status: 'resolved',
+        resolutionPhotoUrl: resolutionPhotoUrl,
+        resolvedAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(reports.id, id))
+      .returning();
+    
+    return updatedReport;
   }
 
   async getAuthorityStats(): Promise<{
