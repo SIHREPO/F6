@@ -41,9 +41,9 @@ export interface IStorage {
   getReportStatsByCategory(): Promise<{
     drainage: number;
     pothole: number;
-    wire: number;
+    naked_wire: number;
     garbage: number;
-    street_light: number;
+    electricity: number;
   }>;
   getReportLocations(): Promise<{lat: number, lng: number, count: number}[]>;
   getEmployeePerformance(employeeId: string): Promise<{
@@ -182,18 +182,18 @@ export class DatabaseStorage implements IStorage {
   async getReportStatsByCategory(): Promise<{
     drainage: number;
     pothole: number;
-    wire: number;
+    naked_wire: number;
     garbage: number;
-    street_light: number;
+    electricity: number;
   }> {
     const allReports = await db.select().from(reports);
     
     return {
       drainage: allReports.filter(r => r.category === 'drainage').length,
       pothole: allReports.filter(r => r.category === 'pothole').length,
-      wire: allReports.filter(r => r.category === 'wire').length,
+      naked_wire: allReports.filter(r => r.category === 'naked_wire').length,
       garbage: allReports.filter(r => r.category === 'garbage').length,
-      street_light: allReports.filter(r => r.category === 'street_light').length,
+      electricity: allReports.filter(r => r.category === 'electricity').length,
     };
   }
 
