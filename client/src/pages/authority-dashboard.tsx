@@ -20,7 +20,7 @@ import { useLocation } from "wouter";
 import { 
   Shield, Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Search, Filter, X,
   BarChart3, Map, FileText, UserCircle, Plus, Edit, Trash2, Star, TrendingUp,
-  Navigation, Phone, MessageSquare, Award, Activity, Target
+  Navigation, Phone, MessageSquare, Award, Activity, Target, ClipboardCheck
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -911,6 +911,33 @@ function AdminProfileTab() {
   );
 }
 
+function ManageTab() {
+  const { user } = useAuth();
+  const { t } = useTranslation();
+  
+  return (
+    <div className="space-y-6" data-testid="manage-tab">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ClipboardCheck className="h-5 w-5" />
+            Manage Assigned Reports
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8 text-muted-foreground">
+            <ClipboardCheck className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+            <p>This is where you'll manage your assigned reports.</p>
+            <p className="text-sm mt-2">
+              View assigned reports, add resolution photos, and mark issues as resolved.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // Main Authority Dashboard Component
 export default function AuthorityDashboard() {
   const { user, isLoading: authLoading } = useAuth();
@@ -972,7 +999,7 @@ export default function AuthorityDashboard() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4" data-testid="tabs-list">
+          <TabsList className="grid w-full grid-cols-5" data-testid="tabs-list">
             <TabsTrigger value="dashboard" className="flex items-center gap-2" data-testid="tab-dashboard">
               <BarChart3 className="h-4 w-4" />
               Dashboard
@@ -984,6 +1011,10 @@ export default function AuthorityDashboard() {
             <TabsTrigger value="reports" className="flex items-center gap-2" data-testid="tab-reports">
               <FileText className="h-4 w-4" />
               Reports
+            </TabsTrigger>
+            <TabsTrigger value="manage" className="flex items-center gap-2" data-testid="tab-manage">
+              <ClipboardCheck className="h-4 w-4" />
+              Manage
             </TabsTrigger>
             <TabsTrigger value="profile" className="flex items-center gap-2" data-testid="tab-profile">
               <UserCircle className="h-4 w-4" />
@@ -1001,6 +1032,10 @@ export default function AuthorityDashboard() {
 
           <TabsContent value="reports" className="mt-6">
             <ReportsTab />
+          </TabsContent>
+
+          <TabsContent value="manage" className="mt-6">
+            <ManageTab />
           </TabsContent>
 
           <TabsContent value="profile" className="mt-6">
