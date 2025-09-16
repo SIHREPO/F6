@@ -914,6 +914,42 @@ function AdminProfileTab() {
 function ManageTab() {
   const { user } = useAuth();
   const { t } = useTranslation();
+  const [selectedReport, setSelectedReport] = useState<any>(null);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  
+  // Query for assigned reports
+  const { data: assignedReports, isLoading: reportsLoading } = useQuery({
+    queryKey: ["/api/employee/assigned-reports"],
+    retry: false,
+    enabled: !!user && (user as any).userType === 'authority',
+  });
+
+  const reports = (assignedReports as any[]) || [];
+
+  const handleViewReport = (report: any) => {
+    setSelectedReport(report);
+    setShowDetailModal(true);
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusMap = {
+      'pending': { variant: 'secondary' as const, label: 'Pending' },
+      'in_progress': { variant: 'default' as const, label: 'In Progress' },
+      'resolved': { variant: 'outline' as const, label: 'Resolved' },
+    };
+    return statusMap[status as keyof typeof statusMap] || statusMap.pending;
+  };
+
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'pothole': return '🕳️';
+      case 'garbage': return '🗑️';
+      case 'naked_wire': return '⚡';
+      case 'drainage': return '🌊';
+      case 'electricity': return '💡';
+      default: return '📋';
+    }
+  };
   
   return (
     <div className="space-y-6" data-testid="manage-tab">
@@ -921,19 +957,103 @@ function ManageTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ClipboardCheck className="h-5 w-5" />
-            Manage Assigned Reports
+            My Assigned Reports ({reports.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            <ClipboardCheck className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-            <p>This is where you'll manage your assigned reports.</p>
-            <p className="text-sm mt-2">
-              View assigned reports, add resolution photos, and mark issues as resolved.
-            </p>
-          </div>
+          {reportsLoading ? (
+            <div className="text-center py-8">
+              <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Loading your assigned reports...</p>
+            </div>
+          ) : reports.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <ClipboardCheck className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
+              <p>No reports assigned to you yet.</p>
+              <p className="text-sm mt-2">
+                Reports will appear here when they are assigned to you.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {reports.map((report) => (
+                <div
+                  key={report.id}
+                  className="border rounded-lg p-4 hover:bg-muted/50 cursor-pointer transition-colors"
+                  onClick={() => handleViewReport(report)}
+                  data-testid={`report-item-${report.id}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">{getCategoryIcon(report.category)}</span>
+                      <div>
+                        <h3 className="font-medium" data-testid={`report-id-${report.id}`}>
+                          {report.reportId}
+                        </h3>
+                        <p className="text-sm text-muted-foreground capitalize" data-testid={`report-category-${report.id}`}>
+                          {report.category.replace('_', ' ')}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge 
+                        {...getStatusBadge(report.status)} 
+                        data-testid={`report-status-${report.id}`}
+                      >
+                        {getStatusBadge(report.status).label}
+                      </Badge>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleViewReport(report);
+                        }}
+                        data-testid={`button-view-${report.id}`}
+                      >
+                        View Details
+                      </Button>
+                    </div>
+                  </div>
+                  {report.description && (
+                    <p className="text-sm text-muted-foreground mt-2 line-clamp-2" data-testid={`report-description-${report.id}`}>
+                      {report.description}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                    <span data-testid={`report-created-${report.id}`}>
+                      Created: {new Date(report.createdAt).toLocaleDateString()}
+                    </span>
+                    {report.address && (
+                      <span data-testid={`report-address-${report.id}`}>
+                        📍 {report.address}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* Report Detail Modal - placeholder for now */}
+      <Dialog open={showDetailModal} onOpenChange={setShowDetailModal}>
+        <DialogContent className="max-w-2xl" data-testid="report-detail-modal">
+          <DialogHeader>
+            <DialogTitle>Report Details</DialogTitle>
+          </DialogHeader>
+          {selectedReport && (
+            <div className="space-y-4">
+              <p className="text-center text-muted-foreground">
+                Report detail view will be implemented in the next task.
+              </p>
+              <p className="text-sm">Report ID: {selectedReport.reportId}</p>
+              <p className="text-sm">Status: {selectedReport.status}</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
