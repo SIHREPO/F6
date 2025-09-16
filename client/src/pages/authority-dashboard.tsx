@@ -20,7 +20,7 @@ import { useLocation } from "wouter";
 import { 
   Shield, Eye, Users, Clock, CheckCircle, AlertTriangle, MapPin, Search, Filter, X,
   BarChart3, Map, FileText, UserCircle, Plus, Edit, Trash2, Star, TrendingUp,
-  Navigation, Phone, MessageSquare, Award, Activity, Target, ClipboardCheck
+  Navigation, Phone, MessageSquare, Award, Activity, Target, ClipboardCheck, Camera
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -911,6 +911,300 @@ function AdminProfileTab() {
   );
 }
 
+function ReportDetailView({ report, onClose, onRefresh }: { 
+  report: any; 
+  onClose: () => void; 
+  onRefresh: () => void; 
+}) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
+  // Mutation for resolving report with photo
+  const resolveReportMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const response = await fetch('/api/employee/resolve-report', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to resolve report');
+      }
+
+      return await response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Success",
+        description: "Report resolved successfully with photo evidence",
+      });
+      onRefresh();
+      onClose();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to resolve report",
+        variant: "destructive",
+      });
+    },
+    onSettled: () => {
+      setIsUploading(false);
+      setSelectedFile(null);
+    },
+  });
+
+  const handleRouteToLocation = () => {
+    if (report.latitude != null && report.longitude != null) {
+      const url = `https://www.google.com/maps/dir/?api=1&destination=${report.latitude},${report.longitude}`;
+      window.open(url, '_blank');
+    } else {
+      toast({
+        title: "Location Not Available",
+        description: "GPS coordinates are not available for this report",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        toast({
+          title: "Invalid File Type",
+          description: "Please select an image file (JPEG, PNG, GIF, or WebP)",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate file size (10MB limit)
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: "File Too Large",
+          description: "Please select an image under 10MB",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setSelectedFile(file);
+    }
+  };
+
+  const handleResolveReport = () => {
+    if (!selectedFile) {
+      toast({
+        title: "Photo Required",
+        description: "Please select a photo of the completed work before resolving",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('reportId', String(report.id));
+    formData.append('resolutionPhoto', selectedFile);
+
+    setIsUploading(true);
+    resolveReportMutation.mutate(formData);
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusMap = {
+      'pending': { variant: 'secondary' as const, label: 'Pending' },
+      'in_progress': { variant: 'default' as const, label: 'In Progress' },
+      'resolved': { variant: 'outline' as const, label: 'Resolved' },
+    };
+    return statusMap[status as keyof typeof statusMap] || statusMap.pending;
+  };
+
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'pothole': return '🕳️';
+      case 'garbage': return '🗑️';
+      case 'naked_wire': return '⚡';
+      case 'drainage': return '🌊';
+      case 'electricity': return '💡';
+      default: return '📋';
+    }
+  };
+
+  const isResolved = report.status === 'resolved';
+
+  return (
+    <div className="space-y-6" data-testid="report-detail-view">
+      {/* Report Information */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Report Information
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Status:</span>
+              <Badge {...getStatusBadge(report.status)} data-testid="detail-status">
+                {getStatusBadge(report.status).label}
+              </Badge>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Category:</span>
+              <span className="text-sm capitalize" data-testid="detail-category">
+                {getCategoryIcon(report.category)} {report.category.replace('_', ' ')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Priority:</span>
+              <Badge variant="outline" data-testid="detail-priority">
+                {report.priority || 'Medium'}
+              </Badge>
+            </div>
+            <div className="space-y-2">
+              <span className="text-sm font-medium">Description:</span>
+              <p className="text-sm text-muted-foreground" data-testid="detail-description">
+                {report.description || 'No description provided'}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <span className="text-sm font-medium">Location:</span>
+              <p className="text-sm text-muted-foreground" data-testid="detail-address">
+                📍 {report.address || 'Address not available'}
+              </p>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Created:</span>
+              <span className="text-sm" data-testid="detail-created">
+                {new Date(report.createdAt).toLocaleDateString()}
+              </span>
+            </div>
+            {report.assignedAt && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Assigned:</span>
+                <span className="text-sm" data-testid="detail-assigned">
+                  {new Date(report.assignedAt).toLocaleDateString()}
+                </span>
+              </div>
+            )}
+            {report.resolvedAt && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Resolved:</span>
+                <span className="text-sm text-green-600" data-testid="detail-resolved">
+                  {new Date(report.resolvedAt).toLocaleDateString()}
+                </span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Camera className="h-5 w-5" />
+              Photos
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Original Report Photo */}
+            {report.photoUrl && (
+              <div>
+                <h4 className="text-sm font-medium mb-2">Original Report Photo:</h4>
+                <img 
+                  src={report.photoUrl} 
+                  alt="Report photo" 
+                  className="w-full h-48 object-cover rounded-lg border"
+                  data-testid="original-photo"
+                />
+              </div>
+            )}
+
+            {/* Resolution Photo */}
+            {report.resolutionPhotoUrl && (
+              <div>
+                <h4 className="text-sm font-medium mb-2">Resolution Evidence:</h4>
+                <img 
+                  src={report.resolutionPhotoUrl} 
+                  alt="Resolution photo" 
+                  className="w-full h-48 object-cover rounded-lg border"
+                  data-testid="resolution-photo"
+                />
+              </div>
+            )}
+
+            {/* File Upload for Resolution (if not resolved) */}
+            {!isResolved && (
+              <div>
+                <h4 className="text-sm font-medium mb-2">Upload Resolution Photo:</h4>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileSelect}
+                  disabled={isUploading}
+                  data-testid="file-input-resolution"
+                />
+                {selectedFile && (
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Selected: {selectedFile.name}
+                  </p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex gap-4 pt-4 border-t">
+        <Button
+          onClick={handleRouteToLocation}
+          variant="outline"
+          className="flex-1"
+          data-testid="button-route-location"
+        >
+          <Navigation className="h-4 w-4 mr-2" />
+          Route to Location
+        </Button>
+
+        {!isResolved && (
+          <Button
+            onClick={handleResolveReport}
+            disabled={!selectedFile || isUploading}
+            className="flex-1"
+            data-testid="button-resolve-issue"
+          >
+            {isUploading ? (
+              <>
+                <div className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
+                Resolving...
+              </>
+            ) : (
+              <>
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Resolve Issue
+              </>
+            )}
+          </Button>
+        )}
+
+        {isResolved && (
+          <Button variant="outline" disabled className="flex-1" data-testid="button-resolved">
+            <CheckCircle className="h-4 w-4 mr-2 text-green-600" />
+            Issue Resolved
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ManageTab() {
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -1037,20 +1331,23 @@ function ManageTab() {
         </CardContent>
       </Card>
 
-      {/* Report Detail Modal - placeholder for now */}
+      {/* Report Detail Modal */}
       <Dialog open={showDetailModal} onOpenChange={setShowDetailModal}>
-        <DialogContent className="max-w-2xl" data-testid="report-detail-modal">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="report-detail-modal">
           <DialogHeader>
-            <DialogTitle>Report Details</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="text-2xl">{selectedReport && getCategoryIcon(selectedReport.category)}</span>
+              Report Details - {selectedReport?.reportId}
+            </DialogTitle>
           </DialogHeader>
           {selectedReport && (
-            <div className="space-y-4">
-              <p className="text-center text-muted-foreground">
-                Report detail view will be implemented in the next task.
-              </p>
-              <p className="text-sm">Report ID: {selectedReport.reportId}</p>
-              <p className="text-sm">Status: {selectedReport.status}</p>
-            </div>
+            <ReportDetailView 
+              report={selectedReport} 
+              onClose={() => setShowDetailModal(false)}
+              onRefresh={() => {
+                queryClient.invalidateQueries({ queryKey: ["/api/employee/assigned-reports"] });
+              }}
+            />
           )}
         </DialogContent>
       </Dialog>
