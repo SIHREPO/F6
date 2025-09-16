@@ -638,9 +638,9 @@ function ReportsTab() {
   };
 
   const handleRouteToLocation = (report: any) => {
-    if (report.latitude && report.longitude) {
+    if (report.latitude != null && report.longitude != null) {
       const url = `https://www.google.com/maps/dir/?api=1&destination=${report.latitude},${report.longitude}`;
-      window.open(url, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -960,7 +960,7 @@ function ReportDetailView({ report, onClose, onRefresh }: {
   const handleRouteToLocation = () => {
     if (report.latitude != null && report.longitude != null) {
       const url = `https://www.google.com/maps/dir/?api=1&destination=${report.latitude},${report.longitude}`;
-      window.open(url, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     } else {
       toast({
         title: "Location Not Available",
